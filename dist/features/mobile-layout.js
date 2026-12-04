@@ -30,11 +30,14 @@
   function lift() {
     const sheet = document.querySelector('.quick-sheet');
     if (!zoom) return;
-    zoom.style.transform = '';
-    if (!sheet || sheet.classList.contains('hidden')) return;
+    // 有 transition 時 getBoundingClientRect 會拿到動畫中的位置，先關掉 transition 量原始位置
+    const prev = zoom.style.transform;
+    zoom.style.transition = 'none'; zoom.style.transform = '';
+    if (!sheet || sheet.classList.contains('hidden')) { if (prev) { zoom.style.transform = prev; void zoom.offsetWidth; zoom.style.transition = ''; zoom.style.transform = ''; } else zoom.style.transition = ''; return; }
     const z = zoom.getBoundingClientRect(), s = sheet.getBoundingClientRect();
+    zoom.style.transform = prev; void zoom.offsetWidth; zoom.style.transition = '';
     const overlap = z.bottom - s.top + 8;
-    if (overlap > 0 && z.right > s.left && z.left < s.right) zoom.style.transform = `translateY(${-Math.round(overlap)}px)`;
+    zoom.style.transform = overlap > 0 && z.right > s.left && z.left < s.right ? `translateY(${-Math.round(overlap)}px)` : '';
   }
   const watch = () => { const sheet = document.querySelector('.quick-sheet'); if (sheet) new MutationObserver(() => requestAnimationFrame(lift)).observe(sheet, { attributes: true, childList: true, subtree: true }); };
   watch(); addEventListener('resize', () => requestAnimationFrame(lift));
