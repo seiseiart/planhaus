@@ -145,10 +145,11 @@ state = await drawing();
 win = state.items.find(i => i.id === win.id);
 assert.equal(win.flipped, true);
 
-await evaluate(`document.querySelector('[data-tool="furniture"]').click(); document.querySelector('[data-furniture="sofa"]').click()`);
+// 構造圖不放家具：以結構設施（樓梯）驗證設施放置、右鍵旋轉與尺寸預設
+await evaluate(`document.querySelector('[data-tool="furniture"]').click(); document.querySelector('[data-furniture="stairs"]').click()`);
 await click(await point(500, 420));
 state = await drawing();
-let sofa = state.items.find(i => i.type === 'furniture' && i.name === 'sofa');
+let sofa = state.items.find(i => i.type === 'furniture' && i.name === 'stairs');
 assert.ok(sofa);
 await evaluate(`document.querySelector('[data-tool="select"]').click()`);
 await contextmenu(await point(sofa.x, sofa.y));
@@ -185,15 +186,15 @@ assert.equal(await evaluate(`document.querySelectorAll('.dim-manual').length`), 
 await evaluate(`window.PlanhausDimensions.setDimMode(false)`);
 
 await evaluate(`(() => {
-  const sofa = window.Planhaus.state.items.find(i => i.type === 'furniture' && i.name === 'sofa');
+  const sofa = window.Planhaus.state.items.find(i => i.type === 'furniture' && i.name === 'stairs');
   window.Planhaus.selected = sofa.id;
   window.Planhaus.render();
-  [...document.querySelectorAll('.fsize-presets button')].find(button => button.textContent.startsWith('三人'))?.click();
+  [...document.querySelectorAll('.fsize-presets button')].find(button => button.textContent.startsWith('寬梯'))?.click();
 })()`);
 state = await drawing();
 sofa = state.items.find(i => i.id === sofa.id);
-assert.equal(sofa.width, 2.1);
-assert.equal(sofa.height, 0.9);
+assert.equal(sofa.width, 1.2);
+assert.equal(sofa.height, 3.6);
 assert.equal(await evaluate(`!!document.querySelector('.fsize-hit')`), true);
 
 const legacyFurnitureFields = await evaluate(`(() => ({

@@ -4,8 +4,8 @@
   const uid=()=>`i${Date.now().toString(36)}${Math.random().toString(36).slice(2,5)}`;
   const colors=['#e9e3d5','#dfe8df','#e1e7ea','#eee0d9','#e4e0ec'];
   const doorKinds=['single','mother','double','swing','sliding','doublesliding','bypass','pocket','folding','revolving','rolling','curtain','entry'],windowKinds=['opening','fixed','slider','louver','casement','screen','bay'];
-  const toolCopy={select:['選取與移動','拖曳房間、門窗與家具可移動；雙擊房間可編輯角點'],wall:['繪製牆體','按住並拖曳；按 Shift 鎖定水平或垂直'],room:['建立房間','重疊時可勾選合併為非方形空間'],door:['放置門片','從牆面向內或向外拖曳，決定門片弧線方向'],window:['放置窗戶','從右側選擇固定窗、橫拉窗、凸窗或紗窗'],furniture:['配置設施','家具、衛浴、樓梯與柱體會自動歸入房間'],dimension:['輸入尺寸','點擊房間或牆體輸入精確尺寸'],erase:['安全刪除','點擊物件後再次確認，避免誤刪']};
-  let state={items:[],project:'我的新家'},history=[],future=[],tool='select',start=null,selected=null,furnitureType='sofa',openingType='single';
+  const toolCopy={select:['選取與移動','拖曳房間、門窗與設施可移動；雙擊房間可編輯角點'],wall:['繪製牆體','按住並拖曳；按 Shift 鎖定水平或垂直'],room:['建立房間','重疊時可勾選合併為非方形空間'],door:['放置門片','從牆面向內或向外拖曳，決定門片弧線方向'],window:['放置窗戶','從右側選擇固定窗、橫拉窗、凸窗或紗窗'],furniture:['結構設施','放置樓梯、結構柱、電梯或坡道；會自動歸入所在房間'],dimension:['輸入尺寸','點擊房間或牆體輸入精確尺寸'],erase:['安全刪除','點擊物件後再次確認，避免誤刪']};
+  let state={items:[],project:'我的新家'},history=[],future=[],tool='select',start=null,selected=null,furnitureType='stairs',openingType='single';
   let dragInfo=null,handleDrag=null,panInfo=null,editingRoomId=null,lastRoomTap=null,view={x:0,y:0,w:1200,h:760},renderFrame=0;
   // Extension hooks (used by planhaus-pro.js). A hook returning true means "handled".
   const hooks={afterRender:[],itemPointerDown:[],pointerdown:[],pointermove:[],pointerup:[],keydown:[],place:[],snapPoint:[],viewChange:[],toolChange:[]};
