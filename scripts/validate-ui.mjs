@@ -355,8 +355,10 @@ assert.equal(tabletPortrait.labelVisible, true);
 assert.equal(tabletPortrait.overflow, true);
 
 await evaluate(`document.querySelector('[data-tool="door"]').click()`);
-assert.equal(await evaluate(`document.body.classList.contains('inspector-hidden')`), false);
-await evaluate(`document.querySelector('[data-opening="single"]').click()`);
+await sleep(80);
+assert.equal(await evaluate(`document.body.classList.contains('inspector-hidden')`), true);
+await evaluate(`document.querySelector('.pick-bar [data-pick="single"]').click()`);
+await sleep(80);
 assert.equal(await evaluate(`document.body.classList.contains('inspector-hidden')`), true);
 
 await evaluate(`document.querySelector('[data-tool="select"]').click()`);
