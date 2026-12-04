@@ -1,0 +1,43 @@
+/* 築間 Planhaus — 新手模式（features/simple-mode.js） */
+
+/* 工具列只留選取、房間、門窗、構件 */
+body.ph-simple .tool[data-tool="wall"],
+body.ph-simple .tool[data-tool="window"],
+body.ph-simple .tool[data-tool="dimension"],
+body.ph-simple .tool[data-tool="erase"]{display:none!important}
+/* 窗戶工具使用中時，「門窗」按鈕維持選取樣式 */
+body.ph-simple.ph-window-tool .tool[data-tool="door"]{background:#dfeae4;box-shadow:inset 0 0 0 2px #9bb7a8}
+
+/* 構件只留結構柱、樓梯 */
+body.ph-simple [data-furniture="elevator"],body.ph-simple [data-furniture="ramp"]{display:none!important}
+
+/* 門窗圖例只列常用 4 種 */
+body.ph-simple [data-opening]:not([data-opening="single"]):not([data-opening="sliding"]):not([data-opening="fixed"]):not([data-opening="slider"]){display:none!important}
+
+/* 手動「標註」屬於進階功能；自動尺寸照常 */
+body.ph-simple .dim-toolbar [data-dim="manual"]{display:none}
+
+/* 類型選擇列：畫布左上方一列大按鈕 */
+.pick-bar{position:absolute;z-index:6;left:12px;top:12px;right:120px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.pick-bar.hidden{display:none}
+.pick-bar button{pointer-events:auto;min-height:44px;padding:0 14px;border:1px solid var(--line,#d8dedb);border-radius:22px;background:var(--white,#fffefa);color:#17324d;font-weight:600;font-size:15px;box-shadow:0 4px 14px rgba(23,50,77,.12)}
+.pick-bar button[aria-pressed="true"]{background:#17324d;border-color:#17324d;color:#fff}
+@media (max-width:480px){.pick-bar{left:8px;top:8px;right:84px;gap:5px}.pick-bar button{padding:0 11px;font-size:14px}}
+
+/* 「⋯」更多工具：比一般工具窄、顏色淡 */
+.more-tool{color:#6c7c80}
+.more-tool .tool-icon{font-weight:700;letter-spacing:1px}
+.more-tool[aria-pressed="true"]{color:#17324d;background:#eef2ef}
+@media (max-width:820px){
+  .more-group{margin-left:auto}
+  .tool-rail .more-tool{width:52px}
+}
+@media (max-height:520px) and (orientation:landscape) and (max-width:820px){
+  .more-group{margin-left:0;margin-top:auto}
+  .tool-rail .more-tool{width:52px}
+}
+/* 很窄的手機（iPhone SE 320px）：5 個按鈕一排放得下，不用左右滑 */
+@media (max-width:380px){
+  body.ph-simple .tool-rail .tool{width:60px}
+  body.ph-simple .tool-rail .more-tool{width:44px}
+}

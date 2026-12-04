@@ -18,7 +18,8 @@
   const SLOP = 10, DELAY = 90, LONG = 520, PX = 40;
   const byId = id => P.state.items.find(i => i.id === id);
   const r1 = n => Math.round(n * 10) / 10;
-  const compact = matchMedia('(max-width:820px)');
+  // 手機直向（≤820px）或手機橫向（高度 ≤520px）都用底部面板與底部選單
+  const compact = matchMedia('(max-width:820px), (max-height:520px) and (orientation:landscape)');
 
   // 自行載入樣式
   if (!document.querySelector('link[href$="features/mobile-touch.css"]')) {
@@ -29,7 +30,7 @@
   const touches = new Map(); // pointerId → { x, y }
   let mode = 'idle';         // idle | pending | single | pinch | menu
   let first = null;          // { id, init, target, sx, sy, moved, snap, itemId }
-  let pendTimer = 0, longTimer = 0, pinch = null;
+  let pendTimer = 0, longTimer = 0, pinch = null, aborting = false;
 
   const inCanvas = t => t instanceof Element && svg.contains(t);
   const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); };
@@ -54,8 +55,9 @@
   function abortSingle() {
     if (mode !== 'single' || !first) return;
     const back = { ...first.init, buttons: 1 };
-    fire('pointermove', svg, back);
-    fire('pointerup', svg, { ...back, buttons: 0 });
+    // 標記「取消中」：連續畫牆等模組據此忽略這次合成的 move/up，不當成一次點擊
+    aborting = true;
+    try { fire('pointermove', svg, back); fire('pointerup', svg, { ...back, buttons: 0 }); } finally { aborting = false; }
     restore(first.snap);
     loupe.hide();
   }
@@ -206,6 +208,16 @@
     input.addEventListener('change', () => { const v = Number(input.value); if (v >= .1 && v <= 12) onChange(v); else { P.toast('請輸入 0.1–12 之間的數值'); renderSheet(true); } });
     lab.append(input); return lab;
   }
+  // 門窗種類（簡易模式只列常用種類，見 simple-mode.js）
+  const ALL_KINDS = { door: ['single', 'mother', 'double', 'swing', 'sliding', 'doublesliding', 'bypass', 'pocket', 'folding', 'revolving', 'rolling', 'curtain', 'entry'], window: ['opening', 'fixed', 'slider', 'louver', 'casement', 'screen', 'bay'] };
+  function kindSelect(it) {
+    const lab = document.createElement('label'); lab.className = 'quick-kind'; lab.textContent = '種類';
+    const sel = document.createElement('select');
+    const kinds = window.PlanhausSimple ? window.PlanhausSimple.kinds(it.type, it.kind) : ALL_KINDS[it.type];
+    kinds.forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = P.openingName ? P.openingName(k) : k; o.selected = k === it.kind; sel.append(o); });
+    sel.addEventListener('change', () => edit(it, () => { it.kind = sel.value; }, '已改為' + (P.openingName ? P.openingName(sel.value) : sel.value)));
+    lab.append(sel); return lab;
+  }
   function btn(text, fn, cls = '') { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (cls) b.className = cls; b.onclick = fn; return b; }
   function renderSheet(force) {
     const it = byId(P.selected);
@@ -226,7 +238,7 @@
       row.append(num('寬 m', d.w / PX, v => edit(it, () => { it.width = v; }, '家具尺寸已更新')), num('深 m', d.h / PX, v => edit(it, () => { it.height = v; }, '家具尺寸已更新')));
       row.append(btn('⟳ 90°', () => edit(it, () => { it.rotation = ((it.rotation || 0) + 90) % 360; it.rotationManual = true; delete it.wallRef; }, '已旋轉')));
     } else if (it.type === 'door' || it.type === 'window') {
-      row.append(num('寬 m', it.width || 1, v => edit(it, () => { it.width = v; }, '屬性已更新')));
+      row.append(kindSelect(it), num('寬 m', it.width || 1, v => edit(it, () => { it.width = v; }, '屬性已更新')));
       if (it.type === 'door') row.append(btn(it.swing === 'out' ? '外開→內開' : '內開→外開', () => edit(it, () => { it.swing = it.swing === 'out' ? 'in' : 'out'; }, '門片方向已更新')));
       else row.append(btn('翻轉', () => edit(it, () => { it.flipped = !it.flipped; }, '窗戶方向已翻轉')));
     } else if (it.type === 'room') {
@@ -244,6 +256,8 @@
   P.hooks.afterRender.push(() => renderSheet(false));
   compact.addEventListener('change', () => renderSheet(true));
   new MutationObserver(() => renderSheet(false)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  // 拖曳結束（svg 移除 dragging）時不一定會再 render，也要更新面板，否則點選後面板不出現
+  new MutationObserver(() => renderSheet(false)).observe(svg, { attributes: true, attributeFilter: ['class'] });
 
   /* ================= 4. 手指放大鏡 ================= */
   const loupe = (() => {
@@ -285,5 +299,5 @@
     };
   })();
 
-  window.PlanhausTouch = { get mode() { return mode; }, openMenu: id => { const it = byId(id); if (it) { P.selected = id; P.render(); openMenu(it, innerWidth / 2, innerHeight / 2); mode = 'menu'; } }, closeMenu, duplicate: id => { const it = byId(id); if (it) duplicate(it); } };
+  window.PlanhausTouch = { get mode() { return mode; }, get aborting() { return aborting; }, openMenu: id => { const it = byId(id); if (it) { P.selected = id; P.render(); openMenu(it, innerWidth / 2, innerHeight / 2); mode = 'menu'; } }, closeMenu, duplicate: id => { const it = byId(id); if (it) duplicate(it); } };
 })();
