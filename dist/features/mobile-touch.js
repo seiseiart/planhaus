@@ -30,7 +30,7 @@
   const touches = new Map(); // pointerId → { x, y }
   let mode = 'idle';         // idle | pending | single | pinch | menu
   let first = null;          // { id, init, target, sx, sy, moved, snap, itemId }
-  let pendTimer = 0, longTimer = 0, pinch = null;
+  let pendTimer = 0, longTimer = 0, pinch = null, aborting = false;
 
   const inCanvas = t => t instanceof Element && svg.contains(t);
   const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); };
@@ -55,8 +55,9 @@
   function abortSingle() {
     if (mode !== 'single' || !first) return;
     const back = { ...first.init, buttons: 1 };
-    fire('pointermove', svg, back);
-    fire('pointerup', svg, { ...back, buttons: 0 });
+    // 標記「取消中」：連續畫牆等模組據此忽略這次合成的 move/up，不當成一次點擊
+    aborting = true;
+    try { fire('pointermove', svg, back); fire('pointerup', svg, { ...back, buttons: 0 }); } finally { aborting = false; }
     restore(first.snap);
     loupe.hide();
   }
@@ -298,5 +299,5 @@
     };
   })();
 
-  window.PlanhausTouch = { get mode() { return mode; }, openMenu: id => { const it = byId(id); if (it) { P.selected = id; P.render(); openMenu(it, innerWidth / 2, innerHeight / 2); mode = 'menu'; } }, closeMenu, duplicate: id => { const it = byId(id); if (it) duplicate(it); } };
+  window.PlanhausTouch = { get mode() { return mode; }, get aborting() { return aborting; }, openMenu: id => { const it = byId(id); if (it) { P.selected = id; P.render(); openMenu(it, innerWidth / 2, innerHeight / 2); mode = 'menu'; } }, closeMenu, duplicate: id => { const it = byId(id); if (it) duplicate(it); } };
 })();
