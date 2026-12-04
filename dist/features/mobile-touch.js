@@ -207,6 +207,16 @@
     input.addEventListener('change', () => { const v = Number(input.value); if (v >= .1 && v <= 12) onChange(v); else { P.toast('請輸入 0.1–12 之間的數值'); renderSheet(true); } });
     lab.append(input); return lab;
   }
+  // 門窗種類（簡易模式只列常用種類，見 simple-mode.js）
+  const ALL_KINDS = { door: ['single', 'mother', 'double', 'swing', 'sliding', 'doublesliding', 'bypass', 'pocket', 'folding', 'revolving', 'rolling', 'curtain', 'entry'], window: ['opening', 'fixed', 'slider', 'louver', 'casement', 'screen', 'bay'] };
+  function kindSelect(it) {
+    const lab = document.createElement('label'); lab.className = 'quick-kind'; lab.textContent = '種類';
+    const sel = document.createElement('select');
+    const kinds = window.PlanhausSimple ? window.PlanhausSimple.kinds(it.type, it.kind) : ALL_KINDS[it.type];
+    kinds.forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = P.openingName ? P.openingName(k) : k; o.selected = k === it.kind; sel.append(o); });
+    sel.addEventListener('change', () => edit(it, () => { it.kind = sel.value; }, '已改為' + (P.openingName ? P.openingName(sel.value) : sel.value)));
+    lab.append(sel); return lab;
+  }
   function btn(text, fn, cls = '') { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (cls) b.className = cls; b.onclick = fn; return b; }
   function renderSheet(force) {
     const it = byId(P.selected);
@@ -227,7 +237,7 @@
       row.append(num('寬 m', d.w / PX, v => edit(it, () => { it.width = v; }, '家具尺寸已更新')), num('深 m', d.h / PX, v => edit(it, () => { it.height = v; }, '家具尺寸已更新')));
       row.append(btn('⟳ 90°', () => edit(it, () => { it.rotation = ((it.rotation || 0) + 90) % 360; it.rotationManual = true; delete it.wallRef; }, '已旋轉')));
     } else if (it.type === 'door' || it.type === 'window') {
-      row.append(num('寬 m', it.width || 1, v => edit(it, () => { it.width = v; }, '屬性已更新')));
+      row.append(kindSelect(it), num('寬 m', it.width || 1, v => edit(it, () => { it.width = v; }, '屬性已更新')));
       if (it.type === 'door') row.append(btn(it.swing === 'out' ? '外開→內開' : '內開→外開', () => edit(it, () => { it.swing = it.swing === 'out' ? 'in' : 'out'; }, '門片方向已更新')));
       else row.append(btn('翻轉', () => edit(it, () => { it.flipped = !it.flipped; }, '窗戶方向已翻轉')));
     } else if (it.type === 'room') {

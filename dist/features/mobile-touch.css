@@ -22,6 +22,8 @@
 .quick-sheet button.ghost{border-color:transparent;background:transparent;color:#4f6470}
 .quick-sheet button.close{font-size:18px}
 .quick-sheet button.danger{color:#a94438;border-color:#f0d3cc}
+.quick-row .quick-kind{width:auto}
+.quick-row select{min-height:44px;border:1px solid var(--line,#d8dedb);border-radius:9px;background:#fbfbf8;padding:6px 8px;font-size:16px;color:#17324d}
 .quick-info{align-self:center;font-weight:600;color:#294761;margin-right:auto}
 
 /* 手指放大鏡 */
