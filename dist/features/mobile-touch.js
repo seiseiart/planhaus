@@ -18,7 +18,8 @@
   const SLOP = 10, DELAY = 90, LONG = 520, PX = 40;
   const byId = id => P.state.items.find(i => i.id === id);
   const r1 = n => Math.round(n * 10) / 10;
-  const compact = matchMedia('(max-width:820px)');
+  // 手機直向（≤820px）或手機橫向（高度 ≤520px）都用底部面板與底部選單
+  const compact = matchMedia('(max-width:820px), (max-height:520px) and (orientation:landscape)');
 
   // 自行載入樣式
   if (!document.querySelector('link[href$="features/mobile-touch.css"]')) {
@@ -244,6 +245,8 @@
   P.hooks.afterRender.push(() => renderSheet(false));
   compact.addEventListener('change', () => renderSheet(true));
   new MutationObserver(() => renderSheet(false)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  // 拖曳結束（svg 移除 dragging）時不一定會再 render，也要更新面板，否則點選後面板不出現
+  new MutationObserver(() => renderSheet(false)).observe(svg, { attributes: true, attributeFilter: ['class'] });
 
   /* ================= 4. 手指放大鏡 ================= */
   const loupe = (() => {
