@@ -28,12 +28,13 @@
     copy.querySelectorAll('.vertex-handle,.edge-handle,.rotate-ui,.pro-ui,.opening-hit').forEach(node => node.remove());
     copy.querySelectorAll('.selected,.shape-editing').forEach(node => node.classList.remove('selected', 'shape-editing'));
     copy.setAttribute('xmlns', SVG_NS);
-    copy.setAttribute('viewBox', '0 0 1200 760');
-    copy.setAttribute('width', '1200');
-    copy.setAttribute('height', '760');
+    const bounds=P.contentBounds(36),width=Math.ceil(bounds.w),height=Math.ceil(bounds.h);
+    copy.setAttribute('viewBox', `${bounds.x} ${bounds.y} ${bounds.w} ${bounds.h}`);
+    copy.setAttribute('width', String(width));
+    copy.setAttribute('height', String(height));
     const background = document.createElementNS(SVG_NS, 'rect');
-    background.setAttribute('x', '0'); background.setAttribute('y', '0');
-    background.setAttribute('width', '1200'); background.setAttribute('height', '760');
+    background.setAttribute('x', String(bounds.x)); background.setAttribute('y', String(bounds.y));
+    background.setAttribute('width', String(bounds.w)); background.setAttribute('height', String(bounds.h));
     background.setAttribute('fill', '#fdfcf7');
     const defs = copy.querySelector('defs');
     if (defs?.nextSibling) copy.insertBefore(background, defs.nextSibling);
@@ -61,13 +62,13 @@
   }
 
   async function exportPng() {
-    const source = serialize();
+    const graphic=portableSvg(),source = new XMLSerializer().serializeToString(graphic),parts=graphic.getAttribute('viewBox').split(/\s+/).map(Number),ratio=parts[2]/parts[3];
     const url = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }));
     const image = new Image();
     image.decoding = 'async';
     await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; image.src = url; });
     const canvas = document.createElement('canvas');
-    canvas.width = 2400; canvas.height = 1520;
+    if(ratio>=1){canvas.width=2400;canvas.height=Math.max(1,Math.round(2400/ratio))}else{canvas.height=2400;canvas.width=Math.max(1,Math.round(2400*ratio))}
     const context = canvas.getContext('2d');
     context.fillStyle = '#fdfcf7'; context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
@@ -95,7 +96,7 @@
   modal.innerHTML = `<div class="modal-card export-card">
     <span class="eyebrow">PLANHAUS · 輸出</span>
     <h2 id="exportModalTitle">匯出圖面</h2>
-    <p>輸出的 SVG 會內嵌目前樣式；PNG 為 2400 × 1520；列印可在瀏覽器選擇「另存為 PDF」。</p>
+    <p>輸出的 SVG 會內嵌目前樣式；PNG 會依圖面比例輸出，長邊為 2400 px；列印可在瀏覽器選擇「另存為 PDF」。</p>
     <div class="export-options">
       <button class="primary-btn" data-export="svg">匯出 SVG</button>
       <button class="secondary-btn" data-export="png">匯出 PNG</button>
@@ -125,4 +126,5 @@
     modal.classList.remove('hidden');
     modal.querySelector('[data-export="svg"]').focus();
   };
+  window.PlanhausExport={portableSvg,serialize};
 })();

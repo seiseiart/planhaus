@@ -2,7 +2,7 @@
  * 1. 繪製牆體／房間時即時顯示長度、寬度與深度
  * 2. 房間外框、牆段自動尺寸（即時計算，不寫入 JSON）
  * 3. 可保存的手動尺寸線：{ id, type:'dimension', a, b, offset, mode:'manual', label, aRef?, bRef? }
- *    aRef／bRef = { id, i }：端點吸附在房間角點（i＝角點序號）或牆端點（i＝0／1）時記錄，房間或牆移動後標註跟著更新
+ *    aRef／bRef = { id, i, vertexId? }：房間角點以穩定 vertexId 連結，舊檔仍可用 i；牆端點使用 i＝0／1
  * 依賴 app.js 的 window.Planhaus（hooks、render、commit…），不修改 app.js、selected 仍為單一 ID、不改 viewBox。
  * 使用：按「標註」或 M 進入手動標註；拖曳畫出尺寸線；拖曳線身調整偏移、拖曳端點改量測點；Delete 刪除；Esc 結束。
  */
@@ -89,7 +89,7 @@
   function resolveRef(ref) {
     const host = ref && byId(ref.id);
     if (!host) return null;
-    if (host.type === 'room') { const pts = P.getPoints(host); return pts[ref.i] ? { ...pts[ref.i] } : null; }
+    if (host.type === 'room') { const pts = P.getPoints(host);P.ensureRoomTopology(host);if(!ref.vertexId&&Number.isInteger(ref.i)&&pts[ref.i])ref.vertexId=P.roomVertexId(host,ref.i);const i=ref.vertexId?host.pointIds.indexOf(ref.vertexId):ref.i;return i>=0&&pts[i]?{ ...pts[i] }:null; }
     if (host.type === 'wall') return ref.i ? { x: host.x2, y: host.y2 } : { x: host.x1, y: host.y1 };
     return null;
   }
@@ -98,7 +98,7 @@
     let changed = false;
     for (const k of ['a', 'b']) {
       const ref = d[k + 'Ref']; if (!ref) continue;
-      const p = resolveRef(ref), q = p && { x: r2(p.x), y: r2(p.y) };
+      const oldVertex=ref.vertexId,p = resolveRef(ref), q = p && { x: r2(p.x), y: r2(p.y) };if(oldVertex!==ref.vertexId)changed=true;
       if (!q) { delete d[k + 'Ref']; changed = true; }
       else if (q.x !== d[k].x || q.y !== d[k].y) { d[k] = q; changed = true; }
     }
@@ -110,8 +110,8 @@
       const lim = 14 * viewScale();
       let best = null;
       for (const it of items()) {
-        const cand = it.type === 'room' ? P.getPoints(it).map((p, i) => ({ p, i })) : it.type === 'wall' ? [{ p: { x: it.x1, y: it.y1 }, i: 0 }, { p: { x: it.x2, y: it.y2 }, i: 1 }] : [];
-        for (const c of cand) { const d = Math.hypot(c.p.x - raw.x, c.p.y - raw.y); if (d <= lim && (!best || d < best.d)) best = { d, p: c.p, ref: { id: it.id, i: c.i } }; }
+        if(it.type==='room')P.ensureRoomTopology(it);const cand = it.type === 'room' ? P.getPoints(it).map((p, i) => ({ p, i,vertexId:P.roomVertexId(it,i) })) : it.type === 'wall' ? [{ p: { x: it.x1, y: it.y1 }, i: 0 }, { p: { x: it.x2, y: it.y2 }, i: 1 }] : [];
+        for (const c of cand) { const d = Math.hypot(c.p.x - raw.x, c.p.y - raw.y); if (d <= lim && (!best || d < best.d)) best = { d, p: c.p, ref: { id: it.id, i: c.i,...(c.vertexId?{vertexId:c.vertexId}:{}) } }; }
       }
       if (best) return { p: { x: r2(best.p.x), y: r2(best.p.y) }, ref: best.ref };
       return { p: { x: P.snap(raw.x, 10), y: P.snap(raw.y, 10) }, ref: null };
@@ -188,12 +188,12 @@
       if (drag.part === 'offset') {
         const f = frame(d.a, d.b, 0), delta = (p.x - drag.start.x) * f.nx + (p.y - drag.start.y) * f.ny;
         const next = e.altKey ? r2(drag.offset + delta) : Math.round((drag.offset + delta) / 2) * 2;
-        if (next !== d.offset) { d.offset = next; drag.moved = true; P.render(); }
+        if (next !== d.offset) { d.offset = next; drag.moved = true; P.scheduleRender(); }
       } else {
         const s = snapPoint(p, e.altKey);
         d[drag.part] = s.p;
         if (s.ref) d[drag.part + 'Ref'] = s.ref; else delete d[drag.part + 'Ref'];
-        drag.moved = true; P.render();
+        drag.moved = true; P.scheduleRender();
       }
       return true;
     }

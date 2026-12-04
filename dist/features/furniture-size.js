@@ -74,7 +74,7 @@
     it.width = r3(w / PX); it.height = r3(h / PX);
     it.x = r3(ax + (w / 2) * c - (h / 2) * s); it.y = r3(ay + (w / 2) * s + (h / 2) * c);
     resize.moved = true;
-    P.render();
+    P.scheduleRender();
     return true;
   });
   P.hooks.pointerup.push(() => {

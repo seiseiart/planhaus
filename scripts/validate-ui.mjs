@@ -103,6 +103,7 @@ if (!base.roomStroke) throw new Error(`Room failed to render: ${JSON.stringify({
 assert.equal(base.svgReady, true);
 assert.equal(base.roomStroke, '6px');
 assert.equal(base.minFont, '16px');
+assert.equal(await evaluate(`window.Planhaus.overlapsRoom([{x:100,y:300},{x:900,y:310},{x:900,y:330},{x:100,y:320}])`), true);
 
 await evaluate(`document.querySelector('[data-tool="door"]').click()`);
 await drag(await point(400, 200), await point(400, 280));
@@ -174,8 +175,12 @@ await drag(await point(200, 200), await point(800, 200));
 state = await drawing();
 const manualDimension = state.items.find(i => i.type === 'dimension');
 assert.ok(manualDimension);
-assert.deepEqual(manualDimension.aRef, { id: 'room-test', i: 0 });
-assert.deepEqual(manualDimension.bRef, { id: 'room-test', i: 1 });
+assert.equal(manualDimension.aRef.id, 'room-test');
+assert.equal(manualDimension.aRef.i, 0);
+assert.equal(typeof manualDimension.aRef.vertexId, 'string');
+assert.equal(manualDimension.bRef.id, 'room-test');
+assert.equal(manualDimension.bRef.i, 1);
+assert.equal(typeof manualDimension.bRef.vertexId, 'string');
 assert.equal(await evaluate(`document.querySelectorAll('.dim-manual').length`), 1);
 await evaluate(`window.PlanhausDimensions.setDimMode(false)`);
 
@@ -212,7 +217,38 @@ const attachedDoorAfterResize = state.items.find(i => i.id === movedDoor.id);
 win = state.items.find(i => i.id === win.id);
 assert.ok(attachedDoorAfterResize.x > attachedDoorBeforeResize.x + 90, `${attachedDoorBeforeResize.x} -> ${attachedDoorAfterResize.x}`);
 assert.equal(attachedDoorAfterResize.y, 200);
-assert.deepEqual(attachedDoorAfterResize.wallRef, { kind: 'room', id: 'room-test', edge: 0 });
+assert.equal(attachedDoorAfterResize.wallRef.kind, 'room');
+assert.equal(attachedDoorAfterResize.wallRef.id, 'room-test');
+assert.equal(attachedDoorAfterResize.wallRef.edge, 0);
+assert.equal(typeof attachedDoorAfterResize.wallRef.edgeId, 'string');
+
+const topologyRestore = await drawing();
+const currentDimension = topologyRestore.items.find(i => i.type === 'dimension');
+const stableVertex = currentDimension.bRef.vertexId;
+const stableBefore = currentDimension.b.x;
+await evaluate(`(() => {
+  const room=window.Planhaus.state.items.find(i=>i.id==='room-test');
+  room.points=window.Planhaus.getPoints(room).map(p=>({...p}));
+  window.Planhaus.ensureRoomTopology(room);
+  room.points.push(room.points.shift());room.pointIds.push(room.pointIds.shift());room.edgeIds.push(room.edgeIds.shift());
+  const index=room.pointIds.indexOf(${JSON.stringify(stableVertex)});room.points[index].x+=20;
+  window.Planhaus.syncBounds(room);window.Planhaus.render();
+})()`);
+await sleep(80);
+state = await drawing();
+assert.equal(state.items.find(i=>i.type==='dimension').b.x, stableBefore + 20);
+await evaluate(`window.Planhaus.loadState(${JSON.stringify(topologyRestore)},'已還原測試圖面')`);
+await sleep(80);
+
+const fitAndExport = await evaluate(`(() => {
+  document.querySelector('#fitBtn').click();
+  const view={...window.Planhaus.view},exported=window.PlanhausExport.portableSvg();
+  return {view,viewBox:exported.getAttribute('viewBox'),width:+exported.getAttribute('width'),height:+exported.getAttribute('height')};
+})()`);
+assert.notEqual(fitAndExport.viewBox, '0 0 1200 760');
+assert.ok(fitAndExport.view.w < 1200);
+assert.ok(fitAndExport.width > 0 && fitAndExport.height > 0);
+await evaluate(`window.Planhaus.setView({x:0,y:0,w:1200,h:760})`);
 
 const zoomPoint = await point(700, 500);
 const zoomAnchorBefore = await evaluate(`window.Planhaus.screenToPlan(${zoomPoint.x}, ${zoomPoint.y})`);
@@ -382,10 +418,11 @@ assert.equal(mergedRooms.length, 1);
 assert.equal(mergedDoor.parentRoomId, mergedRooms[0].id);
 assert.equal(mergedDoor.wallRef.id, mergedRooms[0].id);
 assert.ok(Number.isInteger(mergedDoor.wallRef.edge));
+assert.equal(typeof mergedDoor.wallRef.edgeId, 'string');
 
 assert.deepEqual(errors, []);
 await cdp('Emulation.setTouchEmulationEnabled', { enabled: false });
 await cdp('Emulation.clearDeviceMetricsOverride');
 await cdp('Target.closeTarget', { targetId: target.id });
 ws.close();
-console.log(JSON.stringify({ base, openingMarkup, cloudModules, manualDimension, resizedSofa: { width: sofa.width, height: sofa.height }, legacyFurnitureFields, attachedDoorBeforeResize, attachedDoorAfterResize, mergedDoor, exportModal, tabletLandscape, tabletPortrait, mobile, navigation: { zoomAnchorBefore, zoomAnchorAfter, middleBefore, middleAfter, spaceBefore, spaceAfter, pinchBefore, pinchAfter, beforePan, afterPan }, errors, result: 'PASS' }, null, 2));
+console.log(JSON.stringify({ base, openingMarkup, cloudModules, manualDimension, resizedSofa: { width: sofa.width, height: sofa.height }, legacyFurnitureFields, attachedDoorBeforeResize, attachedDoorAfterResize, fitAndExport, mergedDoor, exportModal, tabletLandscape, tabletPortrait, mobile, navigation: { zoomAnchorBefore, zoomAnchorAfter, middleBefore, middleAfter, spaceBefore, spaceAfter, pinchBefore, pinchAfter, beforePan, afterPan }, errors, result: 'PASS' }, null, 2));

@@ -66,7 +66,7 @@
       if (it.type === 'wall') out.push({ a: { x: it.x1, y: it.y1 }, b: { x: it.x2, y: it.y2 }, kind: 'wall', id: it.id, thick: toPx(wallThickness(it)) });
       else if (it.type === 'room') {
         const pts = P.getPoints(it);
-        pts.forEach((a, i) => out.push({ a, b: pts[(i + 1) % pts.length], kind: 'room', id: it.id, edge: i, room: it, thick: 2 }));
+        P.ensureRoomTopology(it);pts.forEach((a, i) => out.push({ a, b: pts[(i + 1) % pts.length], kind: 'room', id: it.id, edge: i, edgeId: P.roomEdgeId(it,i), room: it, thick: 2 }));
       }
     }
     return out;
@@ -111,7 +111,7 @@
     if (hi - lo < pr.len) along = clamp(along, -lo, pr.len - hi);
     it.x = round(s.a.x + pr.dir.x * along, 1); it.y = round(s.a.y + pr.dir.y * along, 1);
     it.rotation = rotation;
-    it.wallRef = { kind: s.kind, id: s.id, ...(s.kind === 'room' ? { edge: s.edge } : {}) };
+    it.wallRef = { kind: s.kind, id: s.id, ...(s.kind === 'room' ? { edge: s.edge, edgeId: s.edgeId } : {}) };
     if (s.kind === 'room') it.parentRoomId = s.id;
     else it.parentRoomId = P.roomAt({ x: it.x + n.x * 20, y: it.y + n.y * 20 })?.id || null;
     delete it.rotationManual;
@@ -126,17 +126,19 @@
     if (d.w < pr.len) along = clamp(along, d.w / 2, pr.len - d.w / 2);
     it.x = round(s.a.x + pr.dir.x * along + n.x * off, 1); it.y = round(s.a.y + pr.dir.y * along + n.y * off, 1);
     it.rotation = rotationFromNormal(n);
-    it.wallRef = { kind: s.kind, id: s.id, ...(s.kind === 'room' ? { edge: s.edge } : {}) };
+    it.wallRef = { kind: s.kind, id: s.id, ...(s.kind === 'room' ? { edge: s.edge, edgeId: s.edgeId } : {}) };
     it.parentRoomId = s.kind === 'room' ? s.id : (P.roomAt(it)?.id || null);
     delete it.rotationManual;
     return true;
   }
 
-  function roomEdge(room, edge) {
+  function roomEdge(room, edge, edgeId = null) {
     const pts = P.getPoints(room);
     if (!pts.length) return null;
-    const index = ((edge % pts.length) + pts.length) % pts.length;
-    return { a: pts[index], b: pts[(index + 1) % pts.length], kind: 'room', id: room.id, edge: index, room, thick: 2 };
+    const resolved=P.roomEdgeIndex(room,edgeId,edge);
+    if(resolved===null)return null;
+    const index = ((resolved % pts.length) + pts.length) % pts.length;
+    return { a: pts[index], b: pts[(index + 1) % pts.length], kind: 'room', id: room.id, edge: index, edgeId:P.roomEdgeId(room,index), room, thick: 2 };
   }
   function placeOnRoomEdge(it, room, edge, t) {
     const s = roomEdge(room, edge), probe = s && project({ x: s.a.x + (s.b.x - s.a.x) * t, y: s.a.y + (s.b.y - s.a.y) * t }, s);
@@ -157,7 +159,7 @@
       it.rotation = rotationFromNormal(n);
     } else return false;
     it.parentRoomId = room.id;
-    it.wallRef = { kind: 'room', id: room.id, edge: s.edge };
+    it.wallRef = { kind: 'room', id: room.id, edge: s.edge, edgeId:s.edgeId };
     delete it.rotationManual;
     return true;
   }
@@ -177,9 +179,10 @@
       const oldHost = previous.get(it.wallRef.id);
       if (it.wallRef.id !== room.id && !oldHost) continue;
       let target = null;
-      if (oldHost && P.getPoints(oldHost).length === currentCount && Number.isInteger(it.wallRef.edge)) {
-        const old = roomEdge(oldHost, it.wallRef.edge), pr = old && project(it, old);
-        if (pr) target = { edge: it.wallRef.edge, t: pr.t };
+      if (oldHost && P.getPoints(oldHost).length === currentCount) {
+        const oldIndex=P.roomEdgeIndex(oldHost,it.wallRef.edgeId,it.wallRef.edge),newIndex=P.roomEdgeIndex(room,it.wallRef.edgeId,oldIndex);
+        const old = oldIndex===null?null:roomEdge(oldHost,oldIndex,it.wallRef.edgeId), pr = old && project(it, old);
+        if (pr&&newIndex!==null) target = { edge: newIndex, t: pr.t };
       }
       if (!target) {
         const nearest = nearestRoomProjection(room, it);
@@ -280,7 +283,7 @@
       let a = deg(Math.atan2(p.y - it.y, p.x - it.x)) + 90;
       a = e.altKey ? Math.round(a) : Math.round(a / 15) * 15;
       a = norm360(a);
-      if (a !== norm360(it.rotation || 0)) { it.rotation = a; it.rotationManual = true; delete it.wallRef; rotate.changed = true; P.render(); }
+      if (a !== norm360(it.rotation || 0)) { it.rotation = a; it.rotationManual = true; delete it.wallRef; rotate.changed = true; P.scheduleRender(); }
       return true;
     }
     if (move) {
@@ -299,7 +302,7 @@
         it.parentRoomId = P.roomAt(target)?.id || null;
       }
       move.snapped = snapped;
-      P.render();
+      P.scheduleRender();
       return true;
     }
   });
@@ -326,17 +329,18 @@
     const test = { ...room, points: next };
     if (P.polyArea(next) < 400) { P.toast('刪除後房間面積過小'); return; }
     if (P.overlapsRoom(test, room.id)) { P.toast('刪除後會與其他房間重疊'); return; }
-    room.points = next; P.syncBounds(room); activeVertex = null;
+    P.ensureRoomTopology(room);room.points = next;room.pointIds.splice(index,1);room.edgeIds.splice(index,1);P.syncBounds(room);P.syncRoomAttachments?.(room,JSON.parse(before).items.filter(i=>i.type==='room'&&i.id===room.id));activeVertex = null;
     P.commit('角點已刪除', before);
     P.toast('角點已刪除');
   }
   function insertVertex(e, room, index, pt) {
     e.stopPropagation(); e.preventDefault();
     if (e.button === 2) return;
-    P.pushHistory(P.snapshot());
+    const before=P.snapshot();P.ensureRoomTopology(room);
     room.points.splice(index + 1, 0, { x: round(pt.x, 1), y: round(pt.y, 1) });
+    room.pointIds.splice(index+1,0,`v${P.uid()}`);room.edgeIds.splice(index+1,0,`e${P.uid()}`);
     activeVertex = { id: room.id, index: index + 1 };
-    P.beginHandleDrag(e, room, index + 1);
+    P.beginHandleDrag(e, room, index + 1,before);
     P.render();
   }
 
@@ -602,7 +606,7 @@
 
   /* ---------------- JSON 圖面檔與專案庫 ---------------- */
   const ALLOWED = {
-    room: ['id', 'type', 'x', 'y', 'w', 'h', 'points', 'name', 'color', 'ceiling'],
+    room: ['id', 'type', 'x', 'y', 'w', 'h', 'points', 'pointIds', 'edgeIds', 'name', 'color', 'ceiling'],
     wall: ['id', 'type', 'x1', 'y1', 'x2', 'y2', 'thickness', 'name', 'color'],
     door: ['id', 'type', 'kind', 'x', 'y', 'rotation', 'rotationManual', 'parentRoomId', 'wallRef', 'width', 'height', 'swing', 'hinge', 'flipped', 'name', 'color'],
     window: ['id', 'type', 'kind', 'x', 'y', 'rotation', 'rotationManual', 'parentRoomId', 'wallRef', 'width', 'height', 'sill', 'flipped', 'name', 'color'],
@@ -637,7 +641,7 @@
         it.offset = finite(it.offset) ? it.offset : 20;
         it.mode = 'manual';
         it.label = typeof it.label === 'string' && it.label.trim() ? it.label.trim().slice(0, 40) : null;
-        for (const k of ['aRef', 'bRef']) { const r = it[k]; if (r && typeof r === 'object' && Number.isInteger(r.i) && r.i >= 0) it[k] = { id: String(r.id ?? ''), i: r.i }; else delete it[k]; }
+        for (const k of ['aRef', 'bRef']) { const r = it[k]; if (r && typeof r === 'object' && Number.isInteger(r.i) && r.i >= 0) it[k] = { id: String(r.id ?? ''), i: r.i, ...(typeof r.vertexId==='string'&&r.vertexId?{vertexId:r.vertexId}:{}) }; else delete it[k]; }
       } else {
         ok = finite(it.x) && finite(it.y);
         if (it.type === 'door') {
@@ -649,7 +653,7 @@
         if (it.type === 'furniture' && !FURNITURE.includes(it.name)) ok = false;
         it.rotation = finite(it.rotation) ? norm360(it.rotation) : 0;
         if (it.wallRef && (typeof it.wallRef !== 'object' || !['wall', 'room'].includes(it.wallRef.kind))) delete it.wallRef;
-        if (it.wallRef) it.wallRef = { kind: it.wallRef.kind, id: String(it.wallRef.id ?? ''), ...(finite(it.wallRef.edge) ? { edge: it.wallRef.edge } : {}) };
+        if (it.wallRef) it.wallRef = { kind: it.wallRef.kind, id: String(it.wallRef.id ?? ''), ...(finite(it.wallRef.edge) ? { edge: it.wallRef.edge } : {}), ...(typeof it.wallRef.edgeId==='string'&&it.wallRef.edgeId?{edgeId:it.wallRef.edgeId}:{}) };
         if (it.rotationManual !== undefined) it.rotationManual = !!it.rotationManual;
         if (it.flipped !== undefined) it.flipped = !!it.flipped;
       }
@@ -667,7 +671,7 @@
       if ('parentRoomId' in it) { const m = idMap.get(it.parentRoomId); it.parentRoomId = m && ids.has(m) ? m : null; }
       if (it.wallRef) { const m = idMap.get(it.wallRef.id); if (m && ids.has(m)) it.wallRef.id = m; else delete it.wallRef; }
       for (const k of ['aRef', 'bRef']) if (it[k]) { const m = idMap.get(it[k].id); if (m && ids.has(m)) it[k].id = m; else delete it[k]; }
-      if (it.type === 'room') P.syncBounds(it);
+      if (it.type === 'room') {P.syncBounds(it);if(!Array.isArray(it.pointIds))it.pointIds=[];if(!Array.isArray(it.edgeIds))it.edgeIds=[];P.ensureRoomTopology(it)}
     });
     if (!out.length && doc.items.length) throw new Error('檔案中沒有可辨識的圖面物件');
     return { state: { project: String(doc.project || '匯入的圖面').slice(0, 60), items: out }, skipped };
