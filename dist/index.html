@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#17324d">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M10 54V30L32 10l22 20v24H39V38H25v16z' fill='%2317324d'/%3E%3C/svg%3E">
   <title>築間 Planhaus｜房屋平面設計工作台</title>
-  <meta name="description" content="在瀏覽器中快速繪製牆體、房間、門窗與家具，完成清楚可分享的房屋平面設計圖。">
+  <meta name="description" content="在瀏覽器中快速繪製牆體、房間、門窗與樓梯等結構，完成清楚可分享的房屋構造平面圖。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -14,6 +14,8 @@
   <link rel="stylesheet" href="features/dimensions.css">
   <link rel="stylesheet" href="features/canvas-navigation.css">
   <link rel="stylesheet" href="features/export.css">
+  <link rel="stylesheet" href="features/mobile-touch.css">
+  <link rel="stylesheet" href="features/mobile-layout.css">
 </head>
 <body>
   <header class="topbar">
@@ -44,7 +46,7 @@
       </div>
       <div class="tool-group">
         <span class="group-label">配置</span>
-        <button class="tool" data-tool="furniture"><span class="tool-icon">▦</span><span>家具</span><kbd>F</kbd></button>
+        <button class="tool" data-tool="furniture"><span class="tool-icon">▦</span><span>設施</span><kbd>F</kbd></button>
         <button class="tool" data-tool="dimension"><span class="tool-icon">↔</span><span>輸入尺寸</span><kbd>I</kbd></button>
         <button class="tool danger-tool" data-tool="erase"><span class="tool-icon">⌫</span><span>刪除</span><kbd>E</kbd></button>
       </div>
@@ -100,7 +102,7 @@
       <div class="inspector-head"><div><span class="eyebrow">設計資訊</span><h2>空間總覽</h2></div><button id="closeInspector" aria-label="關閉設定">×</button></div>
       <label class="mobile-project-name">專案名稱<input id="mobileProjectName" value="我的新家" aria-label="手機與平板專案名稱"></label>
       <div class="area-card"><span>估算室內面積</span><strong><b id="totalArea">0.0</b> m²</strong><small id="pingArea">約 0.0 坪</small></div>
-      <div class="stats-row"><div><span>房間</span><b id="roomCount">0</b></div><div><span>開口</span><b id="openingCount">0</b></div><div><span>家具</span><b id="furnitureCount">0</b></div></div>
+      <div class="stats-row"><div><span>房間</span><b id="roomCount">0</b></div><div><span>開口</span><b id="openingCount">0</b></div><div><span>設施</span><b id="furnitureCount">0</b></div></div>
 
       <section id="selectionPanel" class="panel-section hidden">
         <div class="section-title"><h3>物件設定</h3><button id="deleteSelected" title="刪除物件">刪除</button></div>
@@ -110,13 +112,8 @@
       </section>
 
       <section id="furniturePanel" class="panel-section hidden">
-        <div class="section-title"><h3>家具圖庫</h3><span>點擊後放置</span></div>
+        <div class="section-title"><h3>結構設施</h3><span>點擊後放置</span></div>
         <div class="furniture-grid">
-          <button data-furniture="sofa"><span>▰</span>沙發</button><button data-furniture="bed"><span>▤</span>床組</button>
-          <button data-furniture="table"><span>▣</span>餐桌</button><button data-furniture="desk"><span>▭</span>書桌</button>
-          <button data-furniture="island"><span>▥</span>中島</button>
-          <button data-furniture="bathtub"><span>▱</span>浴缸</button><button data-furniture="toilet"><span>◒</span>馬桶</button>
-          <button data-furniture="sink"><span>◉</span>洗手台</button><button data-furniture="cabinet"><span>▥</span>櫃體</button>
           <button data-furniture="stairs"><span>▰</span>樓梯</button><button data-furniture="column"><span>■</span>結構柱</button>
           <button data-furniture="elevator"><span>⊠</span>電梯</button><button data-furniture="ramp"><span>⇢</span>坡道</button>
         </div>
@@ -143,7 +140,7 @@
         <div class="section-title"><h3>房間清單</h3><span id="roomListCount">0 個空間</span></div>
         <div id="roomList" class="room-list"><p class="empty-list">尚未建立房間</p></div>
       </section>
-      <div class="tips-card"><b>快捷提示</b><p>門片從牆面向內／外拖曳可決定開啟方向。右鍵門窗可翻轉；右鍵其他家具會順時針旋轉 90°。</p></div>
+      <div class="tips-card"><b>快捷提示</b><p>門片從牆面向內／外拖曳可決定開啟方向。右鍵門窗可翻轉；右鍵樓梯等設施會順時針旋轉 90°。</p></div>
     </aside>
   </main>
   <button id="inspectorScrim" class="inspector-scrim" aria-label="關閉設定面板" tabindex="-1"></button>
@@ -160,9 +157,13 @@
   <script src="app.js"></script>
   <script src="planhaus-symbols.js"></script>
   <script src="planhaus-pro.js"></script>
+  <script src="features/interaction-guard.js"></script>
   <script src="features/dimensions.js"></script>
   <script src="features/furniture-size.js"></script>
   <script src="features/canvas-navigation.js"></script>
   <script src="features/export.js"></script>
+  <script src="features/structure-only.js"></script>
+  <script src="features/mobile-touch.js"></script>
+  <script src="features/mobile-layout.js"></script>
 </body>
 </html>

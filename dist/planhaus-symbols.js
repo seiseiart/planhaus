@@ -95,13 +95,14 @@
   }
 
   /** 特殊設施：樓梯、電梯、坡道（其他家具回傳 null 沿用原繪製） */
-  function facility(name, d) {
+  function facility(name, d, direction = 'up') {
     const w = d.w, h = d.h, x0 = -w / 2, y0 = -h / 2, out = [];
     if (name === 'stairs') {
+      const down = direction === 'down', startY = down ? y0 + 6 : -y0 - 6, tipY = down ? -y0 - 7 : y0 + 7, tailY = tipY + (down ? -7 : 7);
       out.push(R(x0, y0, w, h, { ...mid, fill: '#fff' }));
       const n = 10; for (let i = 1; i < n; i++) out.push(L(x0, f(y0 + (h * i) / n), -x0, f(y0 + (h * i) / n)));
-      out.push(L(0, f(-y0 - 6), 0, f(y0 + 8), mid), Pth(`M -4 ${f(y0 + 14)} L 0 ${f(y0 + 7)} L 4 ${f(y0 + 14)}`, mid), el('circle', { cx: 0, cy: f(-y0 - 6), r: 2, fill: INK }));
-      const t = el('text', { x: f(w / 4), y: f(-y0 - 5), 'font-size': 8, 'font-weight': 700, fill: INK, 'text-anchor': 'middle' }); t.textContent = 'UP'; out.push(t);
+      out.push(L(0, f(startY), 0, f(tipY), mid), Pth(`M -4 ${f(tailY)} L 0 ${f(tipY)} L 4 ${f(tailY)}`, mid), el('circle', { cx: 0, cy: f(startY), r: 2, fill: INK }));
+      const t = el('text', { x: f(w / 4), y: f(startY + (down ? 10 : -5)), 'font-size': 8, 'font-weight': 700, fill: INK, 'text-anchor': 'middle' }); t.textContent = down ? 'DOWN' : 'UP'; out.push(t);
     } else if (name === 'elevator') {
       const m = 6;
       out.push(R(x0, y0, w, h, { ...leaf, fill: '#fff' }), R(x0 + m, y0 + m, w - 2 * m, h - 2 * m - 4, mid),

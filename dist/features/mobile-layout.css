@@ -1,0 +1,36 @@
+/* 築間 Planhaus — 手機網頁版版面修正（features/mobile-layout.js） */
+
+/* 收合的設定面板完全隱藏：原本會露出一截壓住底部工具列的文字 */
+@media (max-width:1180px){
+  .inspector{transition:transform .22s ease,visibility 0s linear 0s}
+  body.inspector-hidden .inspector{visibility:hidden;transition:transform .22s ease,visibility 0s linear .22s}
+}
+
+/* 手機橫向（高度不足）：工具列可捲動、頂部列縮小，避免工具與縮放按鈕跑出畫面 */
+@media (max-height:520px) and (orientation:landscape){
+  .topbar{height:52px;padding-top:0;padding-bottom:0}
+  .brand>span:last-child,.project-name,.save-state{display:none}
+  .app-shell{height:calc(100dvh - 52px);grid-template-rows:minmax(0,1fr)}
+  .tool-rail{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px}
+  .tool{height:48px;min-height:48px}
+  .contextbar{height:48px}
+  .contextbar .eyebrow{display:none}
+  .canvas-wrap{padding:4px}
+  .inspector{top:52px;max-height:calc(100dvh - 52px);overflow-y:auto}
+  .inspector-scrim{inset:52px 0 0}
+  .zoom-control{bottom:10px;right:10px}
+  .dim-toolbar{top:8px;right:8px}
+  .canvas-badge{display:none}
+}
+
+/* 精簡底部快速面板：一列可左右滑動，少佔畫布 */
+@media (max-width:820px){
+  .quick-sheet{padding:8px 10px 10px}
+  .quick-head{margin-bottom:4px}
+  .quick-row{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding-bottom:2px}
+  .quick-row::-webkit-scrollbar{display:none}
+  .quick-row>*{flex:none}
+  .quick-row label{width:76px}
+  .quick-info{white-space:nowrap}
+  .zoom-control{transition:transform .18s ease}
+}

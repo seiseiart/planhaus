@@ -3,7 +3,7 @@ name: Deploy Planhaus to GitHub Pages
 on:
   push:
     branches: [main]
-    paths: ["dist/**", ".github/workflows/pages.yml"]
+    paths: ["dist/**", "scripts/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -24,7 +24,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Syntax check
-        run: node --check dist/app.js && node --check dist/planhaus-pro.js
+        run: |
+          find dist -name '*.js' -print0 | xargs -0 -n1 node --check
+          node --check scripts/validate-ui.mjs
+      - name: Browser regression test
+        run: |
+          python3 -m http.server 4175 --bind 127.0.0.1 --directory dist &
+          SERVER_PID=$!
+          google-chrome --headless=new --disable-gpu --remote-debugging-port=9223 --remote-allow-origins='*' --user-data-dir="$RUNNER_TEMP/planhaus-chrome" about:blank &
+          CHROME_PID=$!
+          trap 'kill "$SERVER_PID" "$CHROME_PID" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do curl --fail --silent http://127.0.0.1:9223/json/version >/dev/null && break; sleep 1; done
+          node scripts/validate-ui.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
