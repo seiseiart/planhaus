@@ -119,6 +119,10 @@ doors = state.items.filter(i => i.type === 'door');
 assert.equal(doors.length, 2);
 assert.equal(doors[1].swing, 'out');
 
+await drag(await point(410, 200), await point(410, 280));
+state = await drawing();
+assert.equal(state.items.filter(i => i.type === 'door').length, 2, '重疊門片不應建立');
+
 const openingMarkup = await evaluate(`(() => { const g=document.querySelector('[data-id="${doors[0].id}"]'); return {cut:!!g?.querySelector('.plan-opening-cut'), hit:!!g?.querySelector('.opening-hit')}; })()`);
 assert.deepEqual(openingMarkup, { cut: true, hit: true });
 
@@ -156,6 +160,11 @@ await contextmenu(await point(sofa.x, sofa.y));
 state = await drawing();
 sofa = state.items.find(i => i.id === sofa.id);
 assert.equal(sofa.rotation, 90);
+await evaluate(`(() => { window.Planhaus.selected=${JSON.stringify(sofa.id)}; window.Planhaus.render(); [...document.querySelectorAll('.stair-actions button')].find(b=>b.textContent==='樓梯向下')?.click(); })()`);
+state = await drawing();
+sofa = state.items.find(i => i.id === sofa.id);
+assert.equal(sofa.direction, 'down');
+assert.equal(await evaluate(`document.querySelector('[data-id="${sofa.id}"] text')?.textContent`), 'DOWN');
 
 const cloudModules = await evaluate(`(() => ({
   symbols: !!window.PlanhausSymbols,
@@ -250,6 +259,24 @@ assert.notEqual(fitAndExport.viewBox, '0 0 1200 760');
 assert.ok(fitAndExport.view.w < 1200);
 assert.ok(fitAndExport.width > 0 && fitAndExport.height > 0);
 await evaluate(`window.Planhaus.setView({x:0,y:0,w:1200,h:760})`);
+
+await evaluate(`window.Planhaus.addItem({type:'wall',x1:100,y1:700,x2:260,y2:700,thickness:.3})`);
+state = await drawing();
+const editableWall = state.items.find(i => i.type === 'wall' && i.y1 === 700);
+assert.ok(editableWall);
+await evaluate(`(() => { const wall=window.Planhaus.state.items.find(i=>i.id===${JSON.stringify(editableWall.id)}); window.Planhaus.selected=wall.id; window.Planhaus.render(); const length=document.querySelector('#archPanel [data-key="wallLength"]'),thickness=document.querySelector('#archPanel [data-key="thickness"]'); length.value='5';length.dispatchEvent(new Event('change',{bubbles:true}));thickness.value='.2';thickness.dispatchEvent(new Event('change',{bubbles:true})); })()`);
+state = await drawing();
+let changedWall = state.items.find(i => i.id === editableWall.id);
+assert.ok(Math.abs(Math.hypot(changedWall.x2-changedWall.x1,changedWall.y2-changedWall.y1)-200)<.1);
+assert.equal(changedWall.thickness,.2);
+await evaluate(`document.querySelector('[data-tool="door"]').click()`);
+await drag(await point(180,700),await point(180,680));
+state=await drawing();
+const wallDoor=state.items.filter(i=>i.type==='door').find(i=>i.wallRef?.id===editableWall.id);
+assert.ok(wallDoor);
+await evaluate(`(() => { const door=window.Planhaus.state.items.find(i=>i.id===${JSON.stringify(wallDoor.id)});window.Planhaus.selected=door.id;window.Planhaus.setTool('select');window.Planhaus.render();const width=document.querySelector('#archPanel [data-key="width"]');width.value='6';width.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+state=await drawing();
+assert.equal(state.items.find(i=>i.id===wallDoor.id).width,.9,'超過牆長的門寬應被拒絕');
 
 const zoomPoint = await point(700, 500);
 const zoomAnchorBefore = await evaluate(`window.Planhaus.screenToPlan(${zoomPoint.x}, ${zoomPoint.y})`);
